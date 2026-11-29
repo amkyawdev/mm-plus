@@ -40,7 +40,7 @@ source bytes (UTF-8)
 Lexer  ─────► tokens + diagnostics            Phase 01  (implemented)
    │
    ▼
-Parser ─────► AST (syntax tree) + diagnostics Phase 02  (next)
+Parser ─────► AST (syntax tree) + diagnostics Phase 02  (implemented)
    │
    ▼
 Semantic ───► annotated AST + diagnostics     Phase 03
@@ -56,7 +56,7 @@ LLVMCodegen ─► LLVM IR -> object/module       Phase 04b
 (runtime + stdlib link)
 ```
 
-### Phase 01 — Lexer (current)
+### Phase 01 — Lexer (implemented)
 
 Implemented in `compiler/src/lexer/Lexer.cpp`. Highlights:
 
@@ -71,6 +71,20 @@ Implemented in `compiler/src/lexer/Lexer.cpp`. Highlights:
 - Source locations (byte offset, 1-based line, 1-based column counted in code
   points) with caret-based diagnostics via
   `compiler/src/diagnostics/Diagnostic.cpp`.
+
+### Phase 02 — Parser + AST (implemented)
+
+Implemented in `compiler/include/mmplus/parser/{AST.hpp,Parser.hpp}` and
+`compiler/src/parser/{AST.cpp,Parser.cpp}`.
+
+- Memory-safe, owned AST (`std::unique_ptr`) with `SourceSpan` on every node
+  (see docs/grammar.md for the grammar-to-AST mapping).
+- Recursive-descent parser over the lexer's token stream with the documented
+  precedence/associativity. Public API: `mmplus::parse(tokens, diags)`.
+- Syntax diagnostics use stable `MM-PAR-` codes; panic-mode recovery
+  resynchronizes at statement/block boundaries so several errors can be
+  reported from one file.
+- CLI: `mmplus parse <file.m>` prints the AST.
 
 ## Cross-cutting concerns
 

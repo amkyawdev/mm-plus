@@ -1,9 +1,10 @@
 # Grammar (EBNF)
 
-Status: the **lexer** (Phase 01) is implemented; the parser (Phase 02) has not
-landed yet. The grammar below therefore reflects the lexical layer precisely
-and sketches the planned context-free structure for the phases to come. It will
-be made authoritative when the parser is implemented.
+Status: the **lexer** (Phase 01) and the **parser** (Phase 02) are implemented.
+The lexical grammar below is the source of truth for the tokenizer; the
+context-free grammar is the source of truth for the recursive-descent parser
+(`compiler/src/parser/Parser.cpp`), including operator precedence and
+associativity.
 
 ## Lexical grammar (implemented)
 
@@ -31,7 +32,7 @@ token          = identifier | integer | float | string | punct | operator
 keyword        = "စတင်" | "၎င်း" | "ပြန်ပြ" ;
 ```
 
-## Planned context-free grammar (Phase 02+, not yet authoritative)
+## Context-free grammar (implemented)
 
 ```
 program        = { functionDef } ;
@@ -60,5 +61,27 @@ primary        = integer | float | string | identifier
                | "(" expr ")" | "[" { expr "," } "]" ;
 ```
 
-The parser phase will refine this grammar and update this file so that it
-stays authoritative.
+The grammar above is authoritative. The parser maps it to the AST defined in
+`compiler/include/mmplus/parser/AST.hpp` (program -> start blocks -> blocks of
+statements -> expressions):
+
+| Grammar rule            | AST node             |
+|-------------------------|----------------------|
+| `program`               | `ProgramNode`        |
+| `functionDef`           | `StartNode`          |
+| `block`                 | `BlockStmt`          |
+| `print`                 | `PrintStmt`          |
+| `ret`                   | `ReturnStmt`         |
+| `varDecl` / `assign`    | `AssignStmt`         |
+| `exprStmt`              | `ExprStmt`           |
+| literal / identifier    | `IntLit`, `FloatLit`, `StringLit`, `IdentExpr` |
+| `"(" expr ")"`          | `ParenExpr`          |
+| unary / postfix         | `UnaryExpr`, `PostfixExpr` |
+| binary operators        | `BinaryExpr` (left-associative) |
+| ternary                 | `TernaryExpr` (right-associative) |
+| `"[" { expr "," } "]"`  | `ListLit`            |
+
+All binary operators are left-associative; the ternary `? :` and prefix unary
+operators are right-associative. Syntax errors are reported with `MM-PAR-`
+codes and the parser recovers at statement/block boundaries so a single error
+does not hide later ones.

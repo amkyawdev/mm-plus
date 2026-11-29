@@ -1,10 +1,13 @@
 #include "mmplus/diagnostics/Diagnostic.hpp"
 #include "mmplus/lexer/Lexer.hpp"
+#include "mmplus/parser/AST.hpp"
+#include "mmplus/parser/Parser.hpp"
 
 #include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -14,14 +17,15 @@ constexpr const char* kVersion = "0.1.0";
 
 void printUsage(std::ostream& os, const char* prog) {
     os << kVersion << '\n'
-       << "mm-plus compiler (Phase 01: lexer)\n"
+       << "mm-plus compiler (Phase 02: lexer + parser)\n"
        << "Usage:\n"
        << "  " << prog << " <file.m>      Tokenize a source file ('-' reads stdin)\n"
        << "  " << prog << " lex <file.m>  Tokenize a source file\n"
+       << "  " << prog << " parse <file.m> Parse and print the AST\n"
        << "  " << prog << " --version      Print the compiler version\n"
        << "  " << prog << " --help         Show this help\n"
        << "\n"
-       << "parse/check/codegen actions are reserved for later phases.\n";
+       << "check/codegen actions are reserved for later phases.\n";
 }
 
 bool readSource(const std::string& path, std::string& out) {
@@ -58,6 +62,29 @@ int runLex(const std::string& file) {
     return 0;
 }
 
+int runParse(const std::string& file) {
+    std::string source;
+    if (!readSource(file, source)) return 2;
+
+    mmplus::DiagnosticEngine diags;
+    std::vector<mmplus::Token> tokens = mmplus::lex(source, diags);
+
+    if (!diags.hasErrors()) {
+        std::unique_ptr<mmplus::ProgramNode> program = mmplus::parse(tokens, diags);
+        if (program) mmplus::dumpAst(*program, std::cout);
+    }
+
+    if (!diags.diagnostics().empty()) {
+        std::cerr << '\n';
+        diags.render(std::cerr, source, file);
+    }
+    if (diags.hasErrors()) {
+        std::cerr << "error: " << diags.errorCount() << " error(s) parsing '" << file << "'\n";
+        return 1;
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -78,7 +105,7 @@ int main(int argc, char** argv) {
             action = arg;
             continue;
         }
-        if (!arg.empty() && arg[0] == '-') {
+        if (arg.size() > 1 && arg[0] == '-') {  // a bare '-' means stdin
             std::cerr << "error: unknown option '" << arg << "'\n";
             printUsage(std::cerr, argv[0]);
             return 2;
@@ -98,8 +125,10 @@ int main(int argc, char** argv) {
     }
 
     if (action == "lex") return runLex(file);
+    if (action == "parse") return runParse(file);
 
     std::cerr << "error: the '" << action
-              << "' phase is not implemented yet (Phase 01 covers lexing only)\n";
+              << "' phase is not implemented yet (lexer and parser are implemented; "
+                 "check/codegen come later)\n";
     return 2;
 }

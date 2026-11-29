@@ -115,3 +115,32 @@ example.m:1:8: error: [MM-LEX-0010] invalid byte in UTF-8 sequence (continuation
 
 Scanning always recovers at the next byte, so a single bad sequence never
 silently corrupts the rest of the token stream.
+
+## Program structure
+
+A source file is a sequence of **start blocks** (the current grammar has no
+other function form). Each start block is `စတင်` followed by a block:
+
+```
+program        = { "စတင်" block } ;
+block          = "{" { statement } "}" ;
+```
+
+Statements:
+
+- `၎င်း` `(` expr `)` `;` - print
+- `ပြန်ပြ` [ expr ] `;` - return (value optional)
+- `identifier` assignOp expr `;` - assignment, where assignOp is one of
+  `=` `+=` `-=` `*=` `/=` `%=`
+- `expr ;` - expression statement
+
+Expressions use these precedence levels (tightest binding last):
+
+`? :` (ternary, right-assoc), `||`, `&&`, `==` `!=`, `<` `<=` `>` `>=`,
+`<<` `>>`, `+` `-`, `*` `/` `%`, unary prefix `!` `-` `~` `++` `--`,
+postfix `++` `--`, and primaries (literals, identifiers, `( expr )`,
+`[ expr , ... ]`).
+
+The parser (`docs/grammar.md`) reports syntax errors with `MM-PAR-` codes and
+recovers at statement/block boundaries, so several errors can be reported from
+one file.

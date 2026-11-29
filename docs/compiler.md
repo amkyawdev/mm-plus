@@ -18,20 +18,23 @@ The build produces:
 
 - `build/mmplus`            the command-line driver
 - `build/mmplus_lexer_tests` the Phase 01 test suite
+- `build/mmplus_parser_tests` the Phase 02 test suite
 
 ## Usage
 
 ```sh
-mmplus <file.m>            # tokenize and print the token stream
-mmplus lex <file.m>        # same (explicit action)
+mmplus <file.m>             # tokenize and print the token stream
+mmplus lex <file.m>         # same (explicit action)
+mmplus parse <file.m>       # parse and print the AST
 mmplus --version
 mmplus --help
 ```
 
-`parse`, `check`, and `codegen` are accepted as action words but report that
-those phases are not implemented yet.
+A bare `-` reads the source from stdin. `check` and `codegen` are accepted as
+action words but report that those phases are not implemented yet.
 
-Exit codes: `0` success, `1` lexer errors were reported, `2` usage/IO errors.
+Exit codes: `0` success, `1` lexer/parser errors were reported, `2` usage/IO
+errors.
 
 Token output on `examples/hello.m`:
 
@@ -47,7 +50,7 @@ KwPrint '၎င်း' @2:2..2:5
 | Phase  | Description                              | Status      |
 |--------|------------------------------------------|-------------|
 | 01     | Lexer + diagnostics                      | Implemented |
-| 02     | Parser (tokens -> AST)                   | Next        |
+| 02     | Parser + AST                             | Implemented |
 | 03     | Semantic analysis / type checking        | Planned     |
 | 04a    | IR generation                            | Planned     |
 | 04b    | LLVM code generation                     | Planned     |

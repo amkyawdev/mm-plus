@@ -13,9 +13,9 @@ use the **`.m`** extension and are UTF-8 encoded.
 
 ## Status
 
-Phase 01 (**lexer + diagnostics**) is implemented and tested. The parser,
-semantic analysis, and codegen phases are stubbed and tracked in
-[docs/compiler.md](docs/compiler.md).
+Phase 01 (**lexer + diagnostics**) and Phase 02 (**parser + AST**) are
+implemented and tested. Semantic analysis, codegen, runtime, and stdlib are
+planned and tracked in [docs/compiler.md](docs/compiler.md).
 
 Implemented so far:
 
@@ -25,6 +25,8 @@ Implemented so far:
 - Integer / float / string literals, `\u{...}` code-point escapes
 - `//` line comments and nesting `/* ... */` block comments
 - Punctuation, operators, source locations, caret diagnostics
+- Recursive-descent parser over the token stream (documented precedence),
+  a memory-safe AST, `MM-PAR-` syntax diagnostics, and panic-mode recovery
 
 ## Building
 
@@ -36,12 +38,14 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Produces `build/mmplus` (the driver) and `build/mmplus_lexer_tests`.
+Produces `build/mmplus` (the driver), `build/mmplus_lexer_tests`, and
+`build/mmplus_parser_tests`.
 
 ## Usage
 
 ```sh
-mmplus examples/hello.m     # tokenize and print tokens
+mmplus examples/hello.m        # tokenize and print tokens
+mmplus parse examples/hello.m  # parse and print the AST
 mmplus --help
 ```
 
