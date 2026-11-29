@@ -1,0 +1,126 @@
+// UTF-8 validation, error recovery, and diagnostic reporting.
+#include "tests/TestFramework.hpp"
+
+#include "LexTestUtil.hpp"
+
+#include <sstream>
+
+namespace {
+
+using mmplus::SourceLocation;
+using mmplus::TokenKind;
+
+}  // namespace
+
+MM_TEST(invalidLeadingByte) {
+    LexOutput out(std::string("\xFF", 1));
+    MM_CHECK(out.diags.hasErrors());
+    MM_CHECK_EQ(out.diags.diagnostics()[0].code, "MM-LEX-0009");
+}
+
+MM_TEST(truncatedMultibyteSequence) {
+    LexOutput out(std::string("\xE1\x80", 2));  // 3-byte lead + one continuation byte
+    MM_CHECK(out.diags.hasErrors());
+    MM_CHECK(out.tokens[0].is(TokenKind::Invalid));
+}
+
+MM_TEST(strayContinuationByte) {
+    LexOutput out(std::string("\x80", 1));
+    MM_CHECK(out.diags.hasErrors());
+}
+
+MM_TEST(overlongEncoding) {
+    LexOutput out(std::string("\xC0\x80", 2));          // 2-byte overlong NUL
+    LexOutput out3(std::string("\xE0\x80\x80", 3));     // 3-byte overlong NUL
+    MM_CHECK(out.diags.hasErrors());
+    MM_CHECK(out3.diags.hasErrors());
+}
+
+MM_TEST(utf16SurrogatesRejected) {
+    LexOutput out(std::string("\xED\xA0\x80", 3));  // encodes U+D800
+    MM_CHECK(out.diags.hasErrors());
+}
+
+MM_TEST(codePointAboveMaximumRejected) {
+    LexOutput out(std::string("\xF4\x90\x80\x80", 4));  // encodes U+110000
+    MM_CHECK(out.diags.hasErrors());
+}
+
+MM_TEST(unexpectedCharacterIsReportedAndSkipped) {
+    LexOutput out("စတင် @ foo");
+    MM_CHECK(out.diags.hasErrors());
+    MM_CHECK_EQ(out.diags.errorCount(), 1u);
+    const auto& msg = out.diags.diagnostics()[0].message;
+    MM_CHECK(msg.find("U+40") != std::string::npos);
+    // Tokens around the bad character still lex.
+    MM_CHECK(out.tokens[0].is(TokenKind::KwStart));
+    MM_CHECK(out.tokens[1].is(TokenKind::Invalid));
+    MM_CHECK(out.tokens[2].is(TokenKind::Identifier));
+    MM_CHECK_EQ(out.tokens[2].lexeme, "foo");
+    MM_CHECK(out.tokens[3].is(TokenKind::EndOfFile));
+}
+
+MM_TEST(recoveryAfterInvalidUtf8) {
+    LexOutput out(std::string("\x80") + "စတင်");
+    MM_CHECK(out.diags.hasErrors());
+    MM_CHECK(out.tokens[0].is(TokenKind::Invalid));
+    MM_CHECK(out.tokens[1].is(TokenKind::KwStart));
+    MM_CHECK(out.tokens[2].is(TokenKind::EndOfFile));
+}
+
+MM_TEST(unterminatedBlockComment) {
+    LexOutput out("1 /* never closed");
+    MM_CHECK(out.diags.hasErrors());
+    MM_CHECK_EQ(out.diags.errorCount(), 1u);
+    MM_CHECK_EQ(out.diags.diagnostics()[0].code, "MM-LEX-0001");
+    // Everything after /* is consumed by the comment; only the integer remains.
+    MM_CHECK_EQ(out.tokens.size(), 2u);
+    MM_CHECK_EQ(out.tokens[0].integerValue(), 1);
+}
+
+MM_TEST(blockCommentReportsAtOpening) {
+    LexOutput out("/* oops");
+    MM_CHECK(out.diags.hasErrors());
+    MM_CHECK_EQ(out.diags.diagnostics()[0].location.line, 1u);
+    MM_CHECK_EQ(out.diags.diagnostics()[0].location.column, 1u);
+}
+
+MM_TEST(scalarValueLocation) {
+    LexOutput out("_x\n");
+    const SourceLocation loc = out.tokens[0].begin;
+    MM_CHECK_EQ(loc.offset, 0u);
+    MM_CHECK_EQ(loc.line, 1u);
+    MM_CHECK_EQ(loc.column, 1u);
+}
+
+MM_TEST(renderedDiagnosticContainsSourceAndCaret) {
+    LexOutput out("name\n@");
+    MM_CHECK(out.diags.hasErrors());
+    std::ostringstream os;
+    out.diags.render(os, out.source, "t.mp");
+    const std::string text = os.str();
+    MM_CHECK(text.find("t.mp:2:1: error:") != std::string::npos);
+    MM_CHECK(text.find('^') != std::string::npos);
+    MM_CHECK(text.find("@") != std::string::npos);
+}
+
+MM_TEST(multipleDiagnosticsAreCollected) {
+    LexOutput out("@ @ @");
+    MM_CHECK(out.diags.hasErrors());
+    MM_CHECK_EQ(out.diags.errorCount(), 3u);
+    MM_CHECK_EQ(out.diags.diagnostics().size(), 3u);
+}
+
+MM_TEST(warningAndNoteSeveritiesRender) {
+    mmplus::DiagnosticEngine diags;
+    diags.warning({0, 1, 1}, "a warning");
+    diags.report(mmplus::Severity::Note, {1, 1, 2}, "a note");
+    std::ostringstream os;
+    diags.render(os, "warning\nnote", "x.mp");
+    const std::string out = os.str();
+    MM_CHECK(out.find("x.mp:1:1: warning:") != std::string::npos);
+    MM_CHECK(out.find("x.mp:1:2: note:") != std::string::npos);
+    MM_CHECK(!diags.hasErrors());
+    MM_CHECK_EQ(diags.warningCount(), 1u);
+    MM_CHECK_EQ(diags.errorCount(), 0u);
+}

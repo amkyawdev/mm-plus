@@ -1,0 +1,103 @@
+# Syntax
+
+MM-Plus source files are **UTF-8**. This document defines the character model
+and the token-level (lexical) syntax. The context-free grammar is in
+docs/grammar.md.
+
+## Canonical example
+
+```mmplus
+စတင် {
+    ၎င်း("မင်္ဂလာပါ ကမ္ဘာကြီး!");
+    ပြန်ပြ ၀;
+}
+```
+
+## Character model
+
+Non-ASCII handling is deliberately conservative; the lexer never guesses at
+bytes it does not recognize.
+
+- Sources must be valid UTF-8. Malformed sequences (stray continuation bytes,
+  overlong encodings, UTF-16 surrogates, code points above `U+10FFFF`,
+  truncated multi-byte sequences) produce a diagnostic; scanning resumes at the
+  next byte.
+- Columns count **Unicode code points**, not bytes. A tab advances to the next
+  tab stop (tab width 8: column 1 -> 9, 9 -> 17, ...).
+- **Identifiers**: ASCII letters, `_`, and the Myanmar block `U+1000`–`U+109F`
+  (excluding the digit code points `U+1040`–`U+1049` at the start position),
+  plus ASCII and Myanmar digits when continuing. No other scripts, emoji, or
+  the Myanmar Extended blocks are treated as identifier characters in this
+  version; such code points are reported as unexpected if they appear in code.
+- **Digits**: ASCII `0`-`9` and Myanmar digits `၀`-`၉` (`U+1040`-`U+1049`).
+  Myanmar digits map 1:1 onto Arabic values.
+
+## Reserved words
+
+| Keyword   | Meaning  | Token kind |
+|-----------|----------|------------|
+| `စတင်`    | Start    | `KwStart`  |
+| `၎င်း`    | Print    | `KwPrint`  |
+| `ပြန်ပြ`  | Return   | `KwReturn` |
+
+Keywords are exact whole-lexeme matches: `စတင်း` (keyword + suffix) is an
+ordinary identifier, not the keyword.
+
+## Tokens
+
+### Identifiers
+
+`Identifier` — see the character model above.
+
+### Literals
+
+- **Integer**: one or more digits, e.g. `၀`, `123`, `1၂3`. Values are signed
+  64-bit; out-of-range literals emit an error.
+- **Float**: digits `.` digits with a digit after the point, e.g. `3.14`,
+  `၁.၅`. A leading digit is required (`1.` is an integer `1` followed by a
+  `.`; `.5` is `.` `5`).
+- **String**: double-quoted, `"..."`. Supported escapes:
+
+  | Escape     | Meaning                                  |
+  |------------|------------------------------------------|
+  | `\n`       | line feed                                |
+  | `\t`       | horizontal tab                           |
+  | `\r`       | carriage return                          |
+  | `\0`       | NUL                                      |
+  | `\"` `\\`  | literal quote / backslash                |
+  | `\b` `\f` `\v` | backspace, form feed, vertical tab |
+  | `\u{HHHH}` | code-point escape (1-6 hex digits)       |
+
+  Strings may not span lines; an unclosed string or unknown escape is a
+  diagnostic.
+
+### Punctuation
+
+`( ) { } [ ] ; , : . ?`
+
+### Operators
+
+`+ - * / %` · `= == != < <= > >=` · `!` · `&& || & | ^ ~` · `++ --`
+· `+= -= *= /= %=` · `<< >>`
+
+### Comments
+
+- `//` to end of line.
+- `/* ... */`, with nesting (`/* /* */ */` is one comment).
+An unclosed block comment is a diagnostic.
+
+## Whitespace
+
+Spaces, tabs, newlines, carriage returns, vertical and form feeds separate
+tokens but carry no meaning.
+
+## Diagnostics
+
+All malformed input is reported through `DiagnosticEngine` with a source
+location and a caret underline, e.g.
+
+```
+example.mp:3:5: error: [MM-LEX-0009] unexpected character '@' (U+40)
+    3 | foo @ bar
+      |     ^
+```
