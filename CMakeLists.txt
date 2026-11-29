@@ -52,10 +52,10 @@ add_test(NAME lexer-tests COMMAND mmplus_lexer_tests)
 
 # Exercise the driver end-to-end on the canonical example.
 add_test(NAME lexer-cli-hello
-    COMMAND mmplus ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.mp)
+    COMMAND mmplus ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.m)
 add_test(NAME lexer-cli-variables
-    COMMAND mmplus ${CMAKE_CURRENT_SOURCE_DIR}/examples/variables.mp)
+    COMMAND mmplus ${CMAKE_CURRENT_SOURCE_DIR}/examples/variables.m)
 add_test(NAME lexer-cli-functions
-    COMMAND mmplus ${CMAKE_CURRENT_SOURCE_DIR}/examples/functions.mp)
+    COMMAND mmplus ${CMAKE_CURRENT_SOURCE_DIR}/examples/functions.m)
 add_test(NAME lexer-cli-loops
-    COMMAND mmplus ${CMAKE_CURRENT_SOURCE_DIR}/examples/loops.mp)
+    COMMAND mmplus ${CMAKE_CURRENT_SOURCE_DIR}/examples/loops.m)

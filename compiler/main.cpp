@@ -16,8 +16,8 @@ void printUsage(std::ostream& os, const char* prog) {
     os << kVersion << '\n'
        << "mm-plus compiler (Phase 01: lexer)\n"
        << "Usage:\n"
-       << "  " << prog << " <file.mp>      Tokenize a source file ('-' reads stdin)\n"
-       << "  " << prog << " lex <file.mp>  Tokenize a source file\n"
+       << "  " << prog << " <file.m>      Tokenize a source file ('-' reads stdin)\n"
+       << "  " << prog << " lex <file.m>  Tokenize a source file\n"
        << "  " << prog << " --version      Print the compiler version\n"
        << "  " << prog << " --help         Show this help\n"
        << "\n"

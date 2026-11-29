@@ -54,6 +54,25 @@ int hexValue(std::uint32_t cp) {
     return -1;
 }
 
+// Human-readable description of a rejected UTF-8 sequence.
+const char* invalidUtf8Reason(utf8::Error error) {
+    switch (error) {
+        case utf8::Error::TruncatedSequence:
+            return "truncated UTF-8 sequence (expected continuation bytes at end of input)";
+        case utf8::Error::BadContinuation:
+            return "invalid byte in UTF-8 sequence (continuation byte expected)";
+        case utf8::Error::Overlong:
+            return "overlong UTF-8 encoding is not allowed";
+        case utf8::Error::Surrogate:
+            return "UTF-8 encoding of a surrogate code point (U+D800-U+DFFF) is not allowed";
+        case utf8::Error::OutOfRange:
+            return "UTF-8 code point is out of range (must be <= U+10FFFF)";
+        case utf8::Error::None:
+            break;
+    }
+    return "invalid UTF-8 byte sequence";
+}
+
 }  // namespace
 
 const char* tokenKindName(TokenKind kind) {
@@ -168,10 +187,19 @@ void Lexer::report(Severity severity, SourceLocation at, std::string message, st
     diags_.report(severity, at, std::move(message), length, std::move(code));
 }
 
+void Lexer::reportInvalidUtf8(const utf8::Decoded& d, SourceLocation at) {
+    report(Severity::Error, at, invalidUtf8Reason(d.error), 1, "MM-LEX-0010");
+}
+
 void Lexer::skipTrivia() {
     for (;;) {
         const auto d = peek();
         if (d.len == 0) return;
+        if (!d.valid) {  // malformed UTF-8 between tokens
+            reportInvalidUtf8(d, location());
+            consume(d);
+            continue;
+        }
         if (isWhitespace(d.cp)) {
             consume(d);
             continue;
@@ -181,7 +209,16 @@ void Lexer::skipTrivia() {
             if (nx == '/') {  // line comment
                 consume(d);
                 consume(peek());
-                while (peek().len != 0 && peek().cp != U'\n') consume(peek());
+                for (;;) {
+                    const auto c = peek();
+                    if (c.len == 0 || c.cp == U'\n') break;
+                    if (!c.valid) {
+                        reportInvalidUtf8(c, location());
+                        consume(c);
+                        continue;
+                    }
+                    consume(c);
+                }
                 continue;
             }
             if (nx == '*') {  // block comment (nesting allowed)
@@ -195,6 +232,11 @@ void Lexer::skipTrivia() {
                         report(Severity::Error, at, "unterminated block comment", 0,
                                "MM-LEX-0001");
                         return;
+                    }
+                    if (!c.valid) {
+                        reportInvalidUtf8(c, location());
+                        consume(c);
+                        continue;
                     }
                     if (c.cp == U'/' && offset_ + 1 < source_.size() &&
                         static_cast<unsigned char>(source_[offset_ + 1]) == '*') {
@@ -351,6 +393,11 @@ Token Lexer::lexString(const SourceLocation start) {
             report(Severity::Error, start, "unterminated string literal", 0, "MM-LEX-0004");
             break;
         }
+        if (!d.valid) {  // malformed UTF-8 inside a string
+            reportInvalidUtf8(d, location());
+            consume(d);
+            continue;
+        }
         if (d.cp == U'"') {
             consume(d);
             break;
@@ -366,6 +413,11 @@ Token Lexer::lexString(const SourceLocation start) {
             if (e.len == 0 || e.cp == U'\n') {
                 report(Severity::Error, start, "unterminated string literal", 0, "MM-LEX-0004");
                 break;
+            }
+            if (!e.valid) {  // malformed UTF-8 after a backslash
+                reportInvalidUtf8(e, location());
+                consume(e);
+                continue;
             }
             consume(e);
             switch (e.cp) {
@@ -477,6 +529,16 @@ Token Lexer::lexOperatorOrPunctuation(const SourceLocation start) {
         case U'^': kind = TokenKind::Caret; break;
         case U'~': kind = TokenKind::Tilde; break;
         default: {
+            if (!d.valid) {  // unreachable via nextToken(), kept as a safety net
+                reportInvalidUtf8(d, start);
+                consume(d);
+                Token t;
+                t.begin = start;
+                t.end = location();
+                t.lexeme = source_.substr(tokOff, offset_ - tokOff);
+                t.kind = TokenKind::Invalid;
+                return t;
+            }
             std::ostringstream msg;
             msg << "unexpected character '" << utf8::encode(cp) << "' (U+" << std::hex
                 << std::uppercase << cp << std::dec << ")";

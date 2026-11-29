@@ -22,57 +22,75 @@ namespace utf8 {
 // Sentinel for a code point that could not be decoded.
 constexpr std::uint32_t kInvalid = 0xFFFFFFFFu;
 
+// Reason a byte sequence was rejected, for diagnostics.
+enum class Error : std::uint8_t {
+    None,
+    TruncatedSequence,  // lead byte at the end of the buffer with no continuations
+    BadContinuation,    // a continuation byte was expected but not found
+    Overlong,           // sequence encodes a code point that needs fewer bytes
+    Surrogate,          // encodes a UTF-16 surrogate (U+D800-U+DFFF)
+    OutOfRange,         // lead byte 0xF5-0xFF or code point above U+10FFFF
+};
+
 // Result of decoding one code point at a byte offset.
 struct Decoded {
     std::uint32_t cp = 0;  // code point, or kInvalid when `valid == false`
     std::uint8_t len = 0;  // bytes consumed; 0 signals end of input
     bool valid = true;
+    Error error = Error::None;  // meaningful only when `valid == false`
 };
 
 // Decode the code point starting at byte `off`. Never reads past the end of the
-// buffer. Rejects overlong encodings, UTF-16 surrogates, and code points above
-// U+10FFFF. On malformed input `len` is 1 so callers can resynchronize.
+// buffer. Rejects truncated sequences, bad continuations, overlong encodings,
+// UTF-16 surrogates, and code points above U+10FFFF, recording the specific
+// reason in `error`. On malformed input `len` is 1 so callers can
+// resynchronize.
 inline Decoded decodeAt(const char* s, std::size_t n, std::size_t off) {
     if (off >= n) return {};
     const auto b0 = static_cast<unsigned char>(s[off]);
 
     if (b0 < 0x80) return {b0, 1, true};
 
-    // 0xC0/0xC1 are overlong 2-byte leads; 0x80-0xBF are stray continuation bytes.
-    if (b0 < 0xC2) return {kInvalid, 1, false};
+    // 0x80-0xBF: stray continuation byte. 0xC0/0xC1: overlong 2-byte lead.
+    if (b0 < 0xC2) {
+        return {kInvalid, 1, false, b0 < 0xC0 ? Error::BadContinuation : Error::Overlong};
+    }
 
     if (b0 <= 0xDF) {
-        if (off + 1 >= n) return {kInvalid, 1, false};
+        if (off + 1 >= n) return {kInvalid, 1, false, Error::TruncatedSequence};
         const auto b1 = static_cast<unsigned char>(s[off + 1]);
-        if ((b1 & 0xC0) != 0x80) return {kInvalid, 1, false};
-        return {((b0 & 0x1Fu) << 6) | (b1 & 0x3Fu), 2, true};
+        if ((b1 & 0xC0) != 0x80) return {kInvalid, 1, false, Error::BadContinuation};
+        return {static_cast<std::uint32_t>(((b0 & 0x1Fu) << 6) | (b1 & 0x3Fu)), 2, true};
     }
 
     if (b0 <= 0xEF) {
-        if (off + 2 >= n) return {kInvalid, 1, false};
+        if (off + 2 >= n) return {kInvalid, 1, false, Error::TruncatedSequence};
         const auto b1 = static_cast<unsigned char>(s[off + 1]);
         const auto b2 = static_cast<unsigned char>(s[off + 2]);
-        if ((b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80) return {kInvalid, 1, false};
+        if ((b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80)
+            return {kInvalid, 1, false, Error::BadContinuation};
         const auto cp =
             static_cast<std::uint32_t>(((b0 & 0x0Fu) << 12) | ((b1 & 0x3Fu) << 6) | (b2 & 0x3Fu));
-        if (cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF)) return {kInvalid, 1, false};
+        if (cp < 0x800) return {kInvalid, 1, false, Error::Overlong};
+        if (cp >= 0xD800 && cp <= 0xDFFF) return {kInvalid, 1, false, Error::Surrogate};
         return {cp, 3, true};
     }
 
     if (b0 <= 0xF4) {
-        if (off + 3 >= n) return {kInvalid, 1, false};
+        if (off + 3 >= n) return {kInvalid, 1, false, Error::TruncatedSequence};
         const auto b1 = static_cast<unsigned char>(s[off + 1]);
         const auto b2 = static_cast<unsigned char>(s[off + 2]);
         const auto b3 = static_cast<unsigned char>(s[off + 3]);
         if ((b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80 || (b3 & 0xC0) != 0x80)
-            return {kInvalid, 1, false};
+            return {kInvalid, 1, false, Error::BadContinuation};
         const auto cp = static_cast<std::uint32_t>(((b0 & 0x07u) << 18) | ((b1 & 0x3Fu) << 12) |
                                                    ((b2 & 0x3Fu) << 6) | (b3 & 0x3Fu));
-        if (cp < 0x10000 || cp > 0x10FFFF) return {kInvalid, 1, false};
+        if (cp < 0x10000) return {kInvalid, 1, false, Error::Overlong};
+        if (cp > 0x10FFFF) return {kInvalid, 1, false, Error::OutOfRange};
         return {cp, 4, true};
     }
 
-    return {kInvalid, 1, false};  // 0xF5-0xFF are never valid lead bytes
+    return {kInvalid, 1, false, Error::OutOfRange};  // 0xF5-0xFF: invalid lead byte
 }
 
 // True for ASCII '0'-'9' and Myanmar digits U+1040-U+1049.

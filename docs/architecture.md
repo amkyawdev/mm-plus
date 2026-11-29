@@ -1,7 +1,7 @@
 # Architecture
 
 MM-Plus is a compiler for a Myanmar-script programming language. Source files
-use the `.mp` extension and are UTF-8 encoded.
+use the `.m` extension and are UTF-8 encoded.
 
 ## Repository layout
 
@@ -23,7 +23,7 @@ mm-plus/
 ├── runtime/                 Runtime support (startup, memory, interop)
 ├── stdlib/                  Standard-library sources by module
 ├── tests/                   Test suites per phase
-├── examples/                `.mp` sample programs
+├── examples/                `.m` sample programs
 ├── docs/                    This documentation
 └── tools/                   formatter/, language-server/
 ```

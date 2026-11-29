@@ -97,7 +97,21 @@ All malformed input is reported through `DiagnosticEngine` with a source
 location and a caret underline, e.g.
 
 ```
-example.mp:3:5: error: [MM-LEX-0009] unexpected character '@' (U+40)
+example.m:3:5: error: [MM-LEX-0009] unexpected character '@' (U+40)
     3 | foo @ bar
       |     ^
 ```
+
+Malformed UTF-8 anywhere in the input -- identifiers, string literals,
+comments, or between tokens -- is rejected with `MM-LEX-0010` and a
+human-readable reason (truncated sequence, bad continuation byte, overlong
+encoding, surrogate, or out-of-range code point):
+
+```
+example.m:1:8: error: [MM-LEX-0010] invalid byte in UTF-8 sequence (continuation byte expected)
+  1 | ၎င်း("a�b");
+    |        ^
+```
+
+Scanning always recovers at the next byte, so a single bad sequence never
+silently corrupts the rest of the token stream.

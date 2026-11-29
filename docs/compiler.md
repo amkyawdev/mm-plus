@@ -22,8 +22,8 @@ The build produces:
 ## Usage
 
 ```sh
-mmplus <file.mp>            # tokenize and print the token stream
-mmplus lex <file.mp>        # same (explicit action)
+mmplus <file.m>            # tokenize and print the token stream
+mmplus lex <file.m>        # same (explicit action)
 mmplus --version
 mmplus --help
 ```
@@ -33,7 +33,7 @@ those phases are not implemented yet.
 
 Exit codes: `0` success, `1` lexer errors were reported, `2` usage/IO errors.
 
-Token output on `examples/hello.mp`:
+Token output on `examples/hello.m`:
 
 ```text
 KwStart 'စတင်' @1:1..1:4

@@ -1,7 +1,7 @@
 # Standard Library
 
 The standard library lives under `stdlib/`, one directory per module. Each
-module will ship its functions as `.mp` sources plus, where needed, runtime
+module will ship its functions as `.m` sources plus, where needed, runtime
 support. The language is still at the lexer stage, so nothing is implemented
 yet; this page is the design plan.
 

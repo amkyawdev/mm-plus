@@ -11,7 +11,7 @@ The MM-Plus standard library, organized by module:
 | `io/`        | Print/input primitives                 |
 | `filesystem/`| File and path helpers                  |
 
-Each module will declare its functions as `.mp` sources under its directory.
+Each module will declare its functions as `.m` sources under its directory.
 The language is still at the lexer stage, so these are empty placeholders.
 
 See docs/standard-library.md for the full plan.

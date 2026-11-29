@@ -2,7 +2,7 @@
 Myanmar Programming language (MM-Plus)
 
 A compiler for a Burmese (Myanmar) script programming language. Source files
-use the **`.mp`** extension and are UTF-8 encoded.
+use the **`.m`** extension and are UTF-8 encoded.
 
 ```mmplus
 စတင် {
@@ -41,7 +41,7 @@ Produces `build/mmplus` (the driver) and `build/mmplus_lexer_tests`.
 ## Usage
 
 ```sh
-mmplus examples/hello.mp     # tokenize and print tokens
+mmplus examples/hello.m     # tokenize and print tokens
 mmplus --help
 ```
 

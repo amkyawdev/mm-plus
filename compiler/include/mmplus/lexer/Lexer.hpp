@@ -42,6 +42,7 @@ private:
 
     void report(Severity severity, SourceLocation at, std::string message, std::size_t length,
                 std::string code);
+    void reportInvalidUtf8(const utf8::Decoded& d, SourceLocation at);
 
     std::string_view source_;
     DiagnosticEngine& diags_;
